@@ -1,0 +1,3 @@
+node_modules/
+data/counts.json
+.DS_Store

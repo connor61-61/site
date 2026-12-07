@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlayHub — fun web games in one place</title>
+<meta name="description" content="Daily word games, trivia, geography guessing, football guessing and more — all in one place.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="/"><span class="logo">🎮</span>PlayHub</a><span class="spacer"></span><span class="pill" id="streak"></span></header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>Pick a game. Lose an hour.</h1>
+    <p>Daily puzzles, trivia, and guessing games, all free and all in one place.</p>
+  </section>
+
+  <div class="filters" id="filters">
+    <button data-f="all" class="on">All</button>
+    <button data-f="daily">Daily</button>
+    <button data-f="words">Words</button>
+    <button data-f="trivia">Trivia</button>
+    <button data-f="geo">Geography</button>
+    <button data-f="sports">Sports</button>
+    <button data-f="arcade">Arcade</button>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <footer>Made for fun. Your progress is saved in this browser.</footer>
+</main>
+
+<script src="/common.js"></script>
+<script>
+const GAMES = [
+  { id: 'wordle', href: '/games/wordle', icon: '🟩', color: '#3fbf6a', name: 'Five Letters',
+    desc: 'Guess the hidden 5-letter word in six tries. Green means right spot, yellow means wrong spot.', tags: ['daily', 'words'], label: 'Wordle-style' },
+  { id: 'deepdive', href: '/games/deepdive', icon: '🦐', color: '#2f7dd9', name: 'Deep Dive',
+    desc: 'Seven prompts and 25 seconds each. Obvious answers score little. Dig for the rarest valid answer.', tags: ['daily', 'trivia', 'words'], label: 'Krillion-style' },
+  { id: 'crowd', href: '/games/crowd', icon: '🎈', color: '#e0679b', name: 'Crowd Pleaser',
+    desc: 'Krillion flipped: think like everyone else. The most common answer scores the most.', tags: ['daily', 'trivia', 'words'], label: 'Noillirk-style' },
+  { id: 'geospot', href: '/games/geospot', icon: '🌍', color: '#1fa98f', name: 'GeoSpot',
+    desc: 'Dropped somewhere on Earth with only a satellite view. Pin your guess on the map. Closer means more points.', tags: ['geo'], label: 'WorldGuessr-style' },
+  { id: 'baller', href: '/games/baller', icon: '⚽', color: '#f2a93b', name: 'Who\'s That Baller?',
+    desc: 'Guess the mystery footballer. Each guess shows how close you are on nation, league, club, position and age.', tags: ['daily', 'sports'], label: 'Guess the player' },
+  { id: 'flags', href: '/games/flags', icon: '🚩', color: '#e5545b', name: 'Flag Rush',
+    desc: 'Name as many flags as you can in 60 seconds. Wrong answers cost you time.', tags: ['geo', 'arcade'], label: 'Flag quiz' },
+  { id: 'higherlower', href: '/games/higherlower', icon: '📈', color: '#8b5cf6', name: 'Higher or Lower',
+    desc: 'Does this country have more people than that one? Keep your streak alive.', tags: ['geo', 'trivia', 'arcade'], label: 'Streak game' },
+  { id: '2048', href: '/games/2048', icon: '🔢', color: '#e08a2c', name: '2048',
+    desc: 'Slide and merge tiles to reach 2048. Arrow keys or swipe.', tags: ['arcade'], label: 'Puzzle' },
+];
+
+const grid = document.getElementById('grid');
+function render(filter) {
+  grid.innerHTML = GAMES.filter(g => filter === 'all' || g.tags.includes(filter)).map(g => `
+    <a class="card" href="${g.href}" style="--c:${g.color}">
+      ${PH.playedToday(g.id) ? '<span class="done">✓ Played today</span>' : ''}
+      <div class="icon">${g.icon}</div>
+      <h3>${g.name}</h3>
+      <p>${g.desc}</p>
+      <div class="tags"><span class="pill">${g.label}</span>${g.tags.includes('daily') ? '<span class="pill">Daily</span>' : ''}</div>
+    </a>`).join('');
+}
+render('all');
+document.getElementById('filters').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#filters button').forEach(x => x.classList.toggle('on', x === b));
+  render(b.dataset.f);
+});
+const playedCount = GAMES.filter(g => PH.playedToday(g.id)).length;
+document.getElementById('streak').textContent = `${playedCount}/${GAMES.length} played today`;
+</script>
+</body>
+</html>

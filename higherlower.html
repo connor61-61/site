@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Higher or Lower — PlayHub</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .hl { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; max-width: 900px; margin: 20px auto 0; }
+  .side { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 26px; text-align: center; min-height: 360px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+  .side img { height: 110px; max-width: 100%; border-radius: 8px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+  .side h2 { margin: 0; font-size: 28px; }
+  .pop { font-family: 'Fredoka'; font-size: 34px; font-weight: 700; color: #c8b5ff; }
+  .vs { width: 56px; height: 56px; border-radius: 50%; background: var(--bg); border: 2px solid var(--line); display: grid; place-items: center; font-weight: 800; font-family: 'Fredoka'; }
+  .vs.ok { background: var(--green); } .vs.no { background: var(--red); }
+  .score { display: flex; justify-content: center; gap: 24px; font-weight: 700; font-size: 18px; }
+  .choices { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 220px; }
+  @media (max-width: 700px) { .hl { grid-template-columns: 1fr; } .vs { margin: 0 auto; } .side { min-height: 0; padding: 18px; } .side img { height: 70px; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="score"><span id="sc">Score: 0</span><span class="muted" id="bs"></span></div>
+  <div class="hl">
+    <div class="side" id="L"></div>
+    <div class="vs" id="vs">VS</div>
+    <div class="side" id="R"></div>
+  </div>
+</main>
+<script src="/common.js"></script>
+<script src="/games/countries.js"></script>
+<script>
+PH.topbar('Higher or Lower', `<p>You can see the population of the country on the left. Does the country on the right have a <b>higher</b> or <b>lower</b> population?</p><p>Keep guessing right to build a streak. Populations are rounded 2024 estimates.</p>`);
+const fmt = m => m >= 1 ? (m >= 100 ? Math.round(m) : +m.toFixed(1)) + ' million' : Math.round(m * 1000).toLocaleString() + ' thousand';
+let left, right, score = 0, busy = false;
+const pickNew = (not) => { let c; do { c = COUNTRIES[Math.floor(Math.random() * COUNTRIES.length)]; } while (c === not || (not && c[2] === not[2])); return c; };
+function card(c, reveal) {
+  return `<img src="https://flagcdn.com/w320/${c[0]}.png" alt=""><h2>${c[1]}</h2>${reveal ? `<div class="muted">has a population of</div><div class="pop">${fmt(c[2])}</div>` :
+    `<div class="muted">has a ___ population than ${left[1]}</div><div class="choices"><button class="btn" data-g="hi">▲ Higher</button><button class="btn alt" data-g="lo">▼ Lower</button></div>`}`;
+}
+function draw() {
+  document.getElementById('L').innerHTML = card(left, true);
+  document.getElementById('R').innerHTML = card(right, false);
+  document.getElementById('sc').textContent = 'Score: ' + score;
+  document.getElementById('bs').textContent = 'Best: ' + PH.get('hl:best', 0);
+  const vs = document.getElementById('vs'); vs.className = 'vs'; vs.textContent = 'VS';
+}
+function newGame() { score = 0; left = pickNew(); right = pickNew(left); draw(); }
+document.getElementById('R').addEventListener('click', e => {
+  const b = e.target.closest('[data-g]'); if (!b || busy) return; busy = true;
+  const ok = (b.dataset.g === 'hi') === (right[2] > left[2]);
+  const R = document.getElementById('R');
+  R.querySelector('.choices').outerHTML = `<div class="pop">${fmt(right[2])}</div>`;
+  const vs = document.getElementById('vs'); vs.className = 'vs ' + (ok ? 'ok' : 'no'); vs.textContent = ok ? '✓' : '✗';
+  setTimeout(() => {
+    busy = false;
+    if (ok) { score++; left = right; right = pickNew(left); draw(); }
+    else {
+      const best = PH.get('hl:best', 0); if (score > best) PH.set('hl:best', score);
+      PH.markPlayed('higherlower');
+      const m = PH.modal(`<div class="center"><div style="font-size:54px">📉</div><h2>You scored ${score}</h2><p class="muted">${right[1]} has ${fmt(right[2])} people. ${left[1]} has ${fmt(left[2])}.</p>
+        <p>Best: <b>${PH.get('hl:best', 0)}</b></p><div class="row" style="justify-content:center"><button class="btn" id="again">Play again</button><button class="btn alt" id="sh">Share</button></div></div>`, { onClose: newGame });
+      m.el.querySelector('#again').onclick = () => m.close();
+      m.el.querySelector('#sh').onclick = () => PH.share(`📈 Higher or Lower: I got a streak of ${score} on country populations!`);
+    }
+  }, 1300);
+});
+newGame();
+</script>
+</body>
+</html>

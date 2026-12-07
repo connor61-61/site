@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeoSpot — PlayHub</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  body { overflow: hidden; }
+  #stage { position: fixed; top: 57px; left: 0; right: 0; bottom: 0; }
+  #view { position: absolute; inset: 0; background: #000; }
+  .hud { position: absolute; top: 12px; left: 12px; z-index: 500; display: flex; gap: 8px; }
+  .hud .pill { background: rgba(13,15,26,.85); color: var(--text); font-weight: 700; font-size: 15px; padding: 8px 14px; }
+  #guessBox { position: absolute; right: 16px; bottom: 16px; z-index: 500; width: 300px; height: 210px; transition: width .2s, height .2s; display: flex; flex-direction: column; gap: 8px; opacity: .85; }
+  #guessBox:hover, #guessBox.big { width: min(560px, 92vw); height: min(420px, 60vh); opacity: 1; }
+  #guessMap { flex: 1; border-radius: 12px; border: 2px solid var(--line); }
+  #guessBtn { width: 100%; }
+  #result { position: absolute; inset: 0; z-index: 600; display: none; flex-direction: column; background: var(--bg); }
+  #resultMap { flex: 1; }
+  .res-bar { padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; border-top: 1px solid var(--line); }
+  .res-bar h2 { margin: 0; }
+  .scorebar { width: min(420px, 90vw); height: 10px; border-radius: 999px; background: var(--card2); overflow: hidden; }
+  .scorebar div { height: 100%; background: linear-gradient(90deg, #f2a93b, #3fbf6a); }
+  #startScreen { position: absolute; inset: 0; z-index: 700; display: grid; place-items: center; background: rgba(13,15,26,.92); }
+  .leaflet-container { font-family: inherit; }
+  @media (max-width: 600px) { #guessBox { width: 46vw; height: 160px; } #guessBox:hover, #guessBox.big { width: 92vw; height: 50vh; } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="view"></div>
+  <div class="hud"><span class="pill" id="roundP">Round 1/5</span><span class="pill" id="scoreP">0 pts</span><span class="pill" id="backP" style="cursor:pointer">⟲ Back to start</span></div>
+  <div id="guessBox"><div id="guessMap"></div><button class="btn teal" id="guessBtn" disabled>Place a pin on the map</button></div>
+  <div id="result"><div id="resultMap"></div><div class="res-bar" id="resBar"></div></div>
+  <div id="startScreen">
+    <div class="panel center" style="max-width:420px">
+      <div style="font-size:56px">🌍</div>
+      <h1 style="margin:6px 0">GeoSpot</h1>
+      <p class="muted">You get 5 rounds. Each one drops you somewhere on Earth with only a satellite view. Zoom out a little, look for clues, and pin your guess.</p>
+      <div class="row" style="justify-content:center;margin-top:14px"><button class="btn teal" id="dailyB">Daily 5</button><button class="btn alt" id="randomB">Random 5</button></div>
+      <p class="muted" id="dailyNote" style="font-size:14px"></p>
+    </div>
+  </div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/common.js"></script>
+<script>
+PH.topbar('GeoSpot', `<p>You're looking at a satellite view of somewhere in the world. Drag and zoom (within limits) to look for clues: coastlines, roads, buildings, landmarks.</p>
+<p>Hover over the small map in the corner (tap it on mobile), click to drop a pin, then press <b>Guess</b>.</p><p>You score up to <b>5,000 points</b> per round, based on how close you get.</p>`);
+
+const SPOTS = [
+  [48.8584, 2.2945, 'Eiffel Tower, Paris'], [40.7680, -73.9819, 'Central Park, New York'], [35.6595, 139.7005, 'Shibuya, Tokyo'],
+  [-33.8568, 151.2153, 'Sydney Opera House'], [-22.9711, -43.1822, 'Copacabana, Rio de Janeiro'], [29.9792, 31.1342, 'Pyramids of Giza'],
+  [25.1124, 55.1390, 'Palm Jumeirah, Dubai'], [51.5007, -0.1246, 'Westminster, London'], [41.8902, 12.4922, 'Colosseum, Rome'],
+  [41.4036, 2.1744, 'Sagrada Família, Barcelona'], [45.4371, 12.3326, 'Venice'], [52.3731, 4.8922, 'Amsterdam canals'],
+  [55.7539, 37.6208, 'Red Square, Moscow'], [41.0086, 28.9802, 'Hagia Sophia, Istanbul'], [1.2834, 103.8607, 'Marina Bay, Singapore'],
+  [22.2855, 114.1577, 'Central, Hong Kong'], [39.9163, 116.3972, 'Forbidden City, Beijing'], [18.9220, 72.8347, 'Gateway of India, Mumbai'],
+  [-33.9036, 18.4207, 'Cape Town'], [-1.2864, 36.8172, 'Nairobi'], [-34.6037, -58.3816, 'Obelisco, Buenos Aires'],
+  [19.4326, -99.1332, 'Zócalo, Mexico City'], [34.0094, -118.4973, 'Santa Monica Pier, Los Angeles'], [37.8199, -122.4783, 'Golden Gate Bridge'],
+  [41.8826, -87.6233, 'Millennium Park, Chicago'], [43.6426, -79.3871, 'CN Tower, Toronto'], [49.3017, -123.1417, 'Stanley Park, Vancouver'],
+  [36.1126, -115.1767, 'Las Vegas Strip'], [36.0544, -112.1401, 'Grand Canyon'], [64.1466, -21.9426, 'Reykjavík'],
+  [-12.0464, -77.0428, 'Lima'], [-13.1631, -72.5450, 'Machu Picchu'], [-33.4489, -70.6693, 'Santiago'], [37.5665, 126.9780, 'Seoul'],
+  [13.7500, 100.4913, 'Grand Palace, Bangkok'], [21.0285, 105.8542, 'Hanoi'], [35.0394, 135.7292, 'Kinkaku-ji, Kyoto'],
+  [-36.8485, 174.7633, 'Auckland'], [21.2793, -157.8292, 'Waikiki, Honolulu'], [31.6258, -7.9891, 'Marrakech'],
+  [37.9715, 23.7257, 'Acropolis, Athens'], [50.0870, 14.4208, 'Prague Old Town'], [59.3251, 18.0711, 'Gamla Stan, Stockholm'],
+  [38.7139, -9.1394, 'Lisbon'], [42.6410, 18.1077, 'Dubrovnik'], [36.4618, 25.3753, 'Oia, Santorini'], [30.3285, 35.4444, 'Petra'],
+  [27.1751, 78.0421, 'Taj Mahal'], [-25.3444, 131.0369, 'Uluru'], [-25.6953, -54.4367, 'Iguazu Falls'], [43.0799, -79.0747, 'Niagara Falls'],
+  [48.6361, -1.5115, 'Mont-Saint-Michel'], [23.1356, -82.3590, 'Havana'], [61.2176, -149.8997, 'Anchorage'], [6.4541, 3.3947, 'Lagos'],
+  [-6.1754, 106.8272, 'Monas, Jakarta'], [59.9139, 10.7522, 'Oslo'], [47.4979, 19.0402, 'Budapest'], [30.0444, 31.2357, 'Cairo'],
+  [-34.9285, 138.6007, 'Adelaide'], [25.7907, -80.1300, 'Miami Beach'], [38.8893, -77.0502, 'National Mall, Washington DC'],
+];
+
+const sat = () => L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  { maxZoom: 19, attribution: 'Imagery © Esri' });
+const street = () => L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+  { maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap © CARTO' });
+
+const view = L.map('view', { zoomControl: true, attributionControl: true, worldCopyJump: false }).setView([0, 0], 2);
+sat().addTo(view);
+const guessMap = L.map('guessMap', { zoomControl: false, attributionControl: false, worldCopyJump: true }).setView([20, 0], 1);
+street().addTo(guessMap);
+const resultMap = L.map('resultMap', { attributionControl: false });
+street().addTo(resultMap);
+
+let rounds = [], round = 0, total = 0, pin = null, isDaily = false;
+const pinIcon = (c) => L.divIcon({ className: '', html: `<div style="width:20px;height:20px;border-radius:50%;background:${c};border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,.6)"></div>`, iconSize: [20, 20], iconAnchor: [10, 10] });
+
+function km(a, b) {
+  const R = 6371, toR = Math.PI / 180;
+  const dLat = (b[0] - a[0]) * toR, dLng = (b[1] - a[1]) * toR;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * toR) * Math.cos(b[0] * toR) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function start(daily) {
+  isDaily = daily;
+  const rand = daily ? PH.seeded('geo:' + PH.todayKey()) : Math.random;
+  rounds = PH.shuffle(SPOTS, rand).slice(0, 5);
+  round = 0; total = 0; rounds.results = [];
+  document.getElementById('startScreen').style.display = 'none';
+  loadRound();
+}
+
+function loadRound() {
+  const [lat, lng] = rounds[round];
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('roundP').textContent = `Round ${round + 1}/5`;
+  document.getElementById('scoreP').textContent = `${total.toLocaleString()} pts`;
+  view.setMaxBounds(null);
+  view.setMinZoom(0);
+  view.setView([lat, lng], 16, { animate: false });
+  view.setMinZoom(13);
+  view.setMaxBounds([[lat - 0.12, lng - 0.18], [lat + 0.12, lng + 0.18]]);
+  if (pin) { guessMap.removeLayer(pin); pin = null; }
+  guessMap.setView([20, 0], 1);
+  const b = document.getElementById('guessBtn'); b.disabled = true; b.textContent = 'Place a pin on the map';
+  setTimeout(() => { view.invalidateSize(); guessMap.invalidateSize(); }, 50);
+}
+
+guessMap.on('click', (e) => {
+  if (pin) pin.setLatLng(e.latlng); else pin = L.marker(e.latlng, { icon: pinIcon('#7c5cff') }).addTo(guessMap);
+  const b = document.getElementById('guessBtn'); b.disabled = false; b.textContent = 'Guess';
+});
+const box = document.getElementById('guessBox');
+box.addEventListener('mouseenter', () => setTimeout(() => guessMap.invalidateSize(), 220));
+box.addEventListener('touchstart', () => { box.classList.add('big'); setTimeout(() => guessMap.invalidateSize(), 220); }, { passive: true });
+document.getElementById('view').addEventListener('touchstart', () => box.classList.remove('big'), { passive: true });
+
+document.getElementById('guessBtn').onclick = () => {
+  if (!pin) return;
+  const g = pin.getLatLng(); const gl = [g.lat, ((g.lng + 540) % 360) - 180];
+  const actual = rounds[round];
+  const d = km(gl, actual);
+  const pts = Math.round(5000 * Math.exp(-d / 1500));
+  total += pts;
+  rounds.results.push(pts);
+  showResult(gl, actual, d, pts);
+};
+
+let resultLayers = [];
+function showResult(g, actual, d, pts) {
+  const res = document.getElementById('result'); res.style.display = 'flex';
+  resultMap.invalidateSize();
+  resultLayers.forEach(l => resultMap.removeLayer(l));
+  resultLayers = [
+    L.marker(g, { icon: pinIcon('#7c5cff') }).addTo(resultMap),
+    L.marker([actual[0], actual[1]], { icon: pinIcon('#3fbf6a') }).addTo(resultMap),
+    L.polyline([g, [actual[0], actual[1]]], { color: '#fff', dashArray: '6 8', weight: 3 }).addTo(resultMap),
+  ];
+  resultMap.fitBounds(L.latLngBounds([g, [actual[0], actual[1]]]).pad(0.3), { maxZoom: 12 });
+  const last = round === 4;
+  document.getElementById('resBar').innerHTML = `
+    <div class="muted">It was <b style="color:var(--text)">${actual[2]}</b></div>
+    <h2>${pts.toLocaleString()} points</h2>
+    <div class="scorebar"><div style="width:${pts / 50}%"></div></div>
+    <div class="muted">Your guess was ${d < 1 ? Math.round(d * 1000) + ' m' : Math.round(d).toLocaleString() + ' km'} away</div>
+    <button class="btn teal" id="nextB">${last ? 'See final score' : 'Next round →'}</button>`;
+  document.getElementById('nextB').onclick = () => { if (last) final(); else { round++; loadRound(); } };
+}
+
+function final() {
+  if (isDaily) {
+    PH.markPlayed('geospot');
+    const best = PH.get('geo:best', 0); if (total > best) PH.set('geo:best', total);
+    PH.set('geo:daily', { day: PH.todayKey(), total });
+  }
+  const emoji = (p) => p >= 4500 ? '🟩' : p >= 3000 ? '🟨' : p >= 1000 ? '🟧' : '🟥';
+  const m = PH.modal(`<h2 class="center">Final score</h2><h1 class="center" style="font-size:48px;margin:0">${total.toLocaleString()}</h1>
+    <p class="center muted">out of 25,000 · best ${PH.get('geo:best', 0).toLocaleString()}</p>
+    <p class="center" style="font-size:28px">${rounds.results.map(emoji).join(' ')}</p>
+    <div class="row" style="justify-content:center"><button class="btn teal" id="sh">Share</button><button class="btn alt" id="again">Play random 5</button></div>`);
+  m.el.querySelector('#sh').onclick = () => PH.share(`GeoSpot ${isDaily ? PH.todayKey() : ''}\n${rounds.results.map(emoji).join('')}\n${total.toLocaleString()} / 25,000`);
+  m.el.querySelector('#again').onclick = () => { m.close(); start(false); };
+}
+
+document.getElementById('dailyB').onclick = () => start(true);
+document.getElementById('randomB').onclick = () => start(false);
+document.getElementById('backP').onclick = () => { if (rounds.length) view.setView([rounds[round][0], rounds[round][1]], 16); };
+const dd = PH.get('geo:daily');
+if (dd && dd.day === PH.todayKey()) document.getElementById('dailyNote').textContent = `You scored ${dd.total.toLocaleString()} on today's daily. Replays don't count.`;
+</script>
+</body>
+</html>

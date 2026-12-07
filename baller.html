@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who's That Baller? — PlayHub</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { background: radial-gradient(900px 500px at 50% -10%, #1f5a33 0%, transparent 60%), var(--bg) fixed; }
+  .bgame { max-width: 760px; margin: 0 auto; }
+  .mystery { display: flex; align-items: center; gap: 16px; justify-content: center; margin: 10px 0 18px; }
+  .shirt { width: 86px; height: 86px; border-radius: 18px; background: var(--card); border: 2px dashed var(--line); display: grid; place-items: center; font-size: 40px; font-family: 'Fredoka'; }
+  .search { position: relative; }
+  .sugg { position: absolute; left: 0; right: 0; top: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-top: 4px; max-height: 280px; overflow: auto; z-index: 10; }
+  .sugg div { padding: 10px 14px; cursor: pointer; display: flex; justify-content: space-between; }
+  .sugg div:hover, .sugg div.act { background: var(--card2); }
+  .ghead, .grow { display: grid; grid-template-columns: 1.6fr repeat(5, 1fr); gap: 6px; }
+  .ghead { color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; text-align: center; margin: 18px 0 6px; }
+  .grow { margin-bottom: 6px; }
+  .cell { background: var(--gray); border-radius: 10px; padding: 8px 4px; min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; font-size: 13px; font-weight: 600; line-height: 1.2; animation: flipIn .4s both; }
+  .cell.name { background: var(--card2); font-size: 14px; }
+  .cell.g { background: var(--green); color: #05230f; } .cell.y { background: var(--yellow); color: #2a2104; }
+  .cell img { width: 30px; border-radius: 3px; margin-bottom: 3px; }
+  .cell .arr { font-size: 16px; }
+  @keyframes flipIn { from { transform: rotateY(90deg); } }
+  .left { text-align: center; color: var(--muted); margin-top: 10px; }
+  .modes { display: flex; gap: 8px; justify-content: center; }
+  .modes button { background: var(--card); border: 1px solid var(--line); color: var(--muted); padding: 7px 14px; border-radius: 999px; font-weight: 600; }
+  .modes button.on { background: #f2a93b; border-color: #f2a93b; color: #2a1802; }
+  @media (max-width: 600px) { .ghead, .grow { grid-template-columns: 1.3fr repeat(5, 1fr); gap: 3px; } .cell { font-size: 10.5px; min-height: 52px; } .cell img { width: 22px; } }
+</style>
+</head>
+<body>
+<main class="wrap bgame">
+  <div class="modes"><button data-m="daily" class="on">Daily</button><button data-m="free">Unlimited</button></div>
+  <div class="mystery"><div class="shirt" id="shirt">?</div><div><h2 style="margin:0">Who's that baller?</h2><div class="muted">You have 8 guesses</div></div></div>
+  <div class="search">
+    <input class="input" id="inp" placeholder="Type a player's name…" autocomplete="off">
+    <div class="sugg" id="sugg" hidden></div>
+  </div>
+  <div class="ghead"><span>Player</span><span>Nation</span><span>League</span><span>Club</span><span>Pos</span><span>Age</span></div>
+  <div id="rows"></div>
+  <div class="left" id="left"></div>
+</main>
+<script src="/common.js"></script>
+<script src="/games/players.js"></script>
+<script>
+PH.topbar('Who\'s That Baller?', `<p>Guess the mystery footballer in 8 tries. After each guess, the boxes show how close you are:</p>
+<p>🟩 <b>Green</b> means an exact match.<br>🟨 <b>Yellow</b> means close: same continent for nation, or within 2 years for age.<br>⬆️⬇️ The arrows tell you whether the mystery player is older or younger.</p>
+<p>Halfway through, you get a hint: the shirt number.</p>
+<p class="muted">Clubs are from the 2025/26 season.</p>`);
+
+const MAX = 8;
+const YEAR = new Date().getFullYear();
+let mode = 'daily', target, guesses = [], over = false;
+const inp = document.getElementById('inp'), sugg = document.getElementById('sugg'), rowsEl = document.getElementById('rows');
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ø/g, 'o').replace(/ı/g, 'i');
+
+function start(m) {
+  mode = m; guesses = []; over = false;
+  document.querySelectorAll('.modes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  if (m === 'daily') {
+    const r = PH.seeded('baller:' + PH.todayKey());
+    target = PLAYERS[Math.floor(r() * PLAYERS.length)];
+    const s = PH.get('baller:state');
+    if (s && s.day === PH.todayKey()) { guesses = s.guesses.map(n => PLAYERS.find(p => p.name === n)).filter(Boolean); over = s.over; }
+  } else target = PLAYERS[Math.floor(Math.random() * PLAYERS.length)];
+  render();
+  if (over) setTimeout(endModal, 300);
+}
+
+const age = p => YEAR - p.born;
+function cellsFor(p) {
+  const t = target;
+  const nat = p.nation === t.nation ? 'g' : CONTINENT[p.nation] === CONTINENT[t.nation] ? 'y' : '';
+  const da = age(t) - age(p);
+  return [
+    [nat, `<img src="https://flagcdn.com/w40/${FLAG[p.nation]}.png" alt="">${p.nation}`],
+    [p.league === t.league ? 'g' : '', p.league],
+    [p.club === t.club ? 'g' : '', p.club],
+    [p.pos === t.pos ? 'g' : '', p.pos],
+    [da === 0 ? 'g' : Math.abs(da) <= 2 ? 'y' : '', `${age(p)}${da ? `<span class="arr">${da > 0 ? '⬆' : '⬇'}</span>` : ''}`],
+  ];
+}
+
+function render() {
+  rowsEl.innerHTML = guesses.slice().reverse().map(p => `<div class="grow">
+    <div class="cell name ${p === target ? 'g' : ''}">${PH.esc(p.name)}</div>
+    ${cellsFor(p).map(([c, h], i) => `<div class="cell ${c}" style="animation-delay:${i * .08}s">${h}</div>`).join('')}</div>`).join('');
+  const left = MAX - guesses.length;
+  document.getElementById('left').textContent = over ? '' : `${left} guess${left === 1 ? '' : 'es'} left`;
+  document.getElementById('shirt').textContent = over ? target.num : guesses.length >= MAX / 2 ? target.num : '?';
+  inp.disabled = over;
+  inp.placeholder = over ? (guesses.includes(target) ? 'Solved!' : 'Out of guesses') : 'Type a player\'s name…';
+}
+
+let active = 0, matches = [];
+inp.addEventListener('input', () => {
+  const q = norm(inp.value.trim());
+  if (!q) { sugg.hidden = true; return; }
+  matches = PLAYERS.filter(p => !guesses.includes(p) && norm(p.name).includes(q)).slice(0, 8);
+  active = 0;
+  sugg.innerHTML = matches.map((p, i) => `<div data-i="${i}" class="${i === 0 ? 'act' : ''}"><span>${PH.esc(p.name)}</span><span class="muted">${p.club}</span></div>`).join('') || '<div class="muted">No players found</div>';
+  sugg.hidden = false;
+});
+inp.addEventListener('keydown', e => {
+  if (sugg.hidden || !matches.length) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); active = (active + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
+    [...sugg.children].forEach((d, i) => d.classList.toggle('act', i === active));
+  } else if (e.key === 'Enter') { e.preventDefault(); guess(matches[active]); }
+});
+sugg.addEventListener('click', e => { const d = e.target.closest('[data-i]'); if (d) guess(matches[+d.dataset.i]); });
+document.addEventListener('click', e => { if (!e.target.closest('.search')) sugg.hidden = true; });
+
+function guess(p) {
+  if (!p || over) return;
+  guesses.push(p); inp.value = ''; sugg.hidden = true;
+  const won = p === target;
+  if (won || guesses.length >= MAX) over = true;
+  if (mode === 'daily') {
+    PH.set('baller:state', { day: PH.todayKey(), guesses: guesses.map(g => g.name), over });
+    if (over) {
+      PH.markPlayed('baller');
+      const st = PH.get('baller:stats', { played: 0, wins: 0, streak: 0 });
+      st.played++; if (won) { st.wins++; st.streak++; } else st.streak = 0;
+      PH.set('baller:stats', st);
+    }
+  }
+  render();
+  if (over) setTimeout(endModal, 900);
+  else inp.focus();
+}
+
+function endModal() {
+  const won = guesses.includes(target);
+  const st = PH.get('baller:stats', { played: 0, wins: 0, streak: 0 });
+  const m = PH.modal(`<div class="center">
+    <img src="https://flagcdn.com/w80/${FLAG[target.nation]}.png" style="border-radius:4px">
+    <h2 style="margin:8px 0 2px">${won ? 'Got it! ' : 'It was '}${PH.esc(target.name)}</h2>
+    <p class="muted">${target.club} · ${target.pos} · #${target.num} · ${age(target)} years old</p>
+    ${won ? `<p>Solved in <b>${guesses.length}</b> / ${MAX}</p>` : ''}
+    ${mode === 'daily' ? `<p class="muted">Played ${st.played} · Won ${st.wins} · Streak ${st.streak}</p>` : ''}
+    <div class="row" style="justify-content:center">${mode === 'daily' ? '<button class="btn" id="sh" style="background:#f2a93b;color:#2a1802">Share</button>' : ''}<button class="btn alt" id="again">Play unlimited</button></div></div>`);
+  const sh = m.el.querySelector('#sh');
+  if (sh) sh.onclick = () => PH.share(`Who's That Baller? ${PH.todayKey()} ${won ? guesses.length : 'X'}/${MAX}\n` +
+    guesses.map(p => cellsFor(p).map(([c]) => c === 'g' ? '🟩' : c === 'y' ? '🟨' : '⬛').join('')).join('\n'));
+  m.el.querySelector('#again').onclick = () => { m.close(); start('free'); };
+}
+
+document.querySelector('.modes').addEventListener('click', e => { const b = e.target.closest('button'); if (b) start(b.dataset.m); });
+start('daily');
+</script>
+</body>
+</html>

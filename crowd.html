@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crowd Pleaser — PlayHub</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/games/prompt-game.css">
+<style>body { background: linear-gradient(180deg, #4a2a6e 0%, #1c1638 50%, #0d0f1a 100%) fixed; }</style>
+</head>
+<body>
+<main class="wrap"><div id="app"></div></main>
+<script src="/common.js"></script>
+<script src="/games/prompt-game.js"></script>
+<script>
+PH.topbar('Crowd Pleaser', `
+  <p>You get <b>7 prompts</b> and only <b>15 seconds</b> for each one.</p>
+  <p>Think like everyone else: <b>the more common your answer, the more points</b>. The #1 answer scores 100.</p>
+  <p class="muted">Scores come from what other players answered. If an answer doesn't count, try again while time is left.</p>`);
+PromptGame({
+  id: 'crowd', mode: 'crowd', name: 'Crowd Pleaser', emoji: '🎈', color: '#e0679b', seconds: 15,
+  tagline: 'Forget being clever. Say what everybody says.',
+  placeholder: 'What would most people say?',
+  badge: (r) => r.points >= 90 ? '🎈' : r.points >= 60 ? '🟢' : r.points >= 35 ? '🟡' : '🟠',
+  scoreLabel: (t) => `Your balloon floated ${t * 10} meters up`,
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "playhub",
+  "version": "1.0.0",
+  "description": "A collection of fun browser games in one site",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}

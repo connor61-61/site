@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deep Dive — PlayHub</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/games/prompt-game.css">
+<style>body { background: linear-gradient(180deg, #0d2a4a 0%, #08142a 45%, #03060f 100%) fixed; }</style>
+</head>
+<body>
+<main class="wrap"><div id="app"></div></main>
+<script src="/common.js"></script>
+<script src="/games/prompt-game.js"></script>
+<script>
+PH.topbar('Deep Dive', `
+  <p>You get <b>7 prompts</b> and <b>25 seconds</b> for each one.</p>
+  <p>Any valid answer counts, but <b>rarer answers score more</b>. Scores come from how often other players gave the same answer.</p>
+  <p>🐠 Shallows 10 · 🪸 Reef 25 · 🐙 Twilight Zone 45 · 🦑 Midnight Zone 70 · 🦐 The Abyss 100</p>
+  <p class="muted">If an answer doesn't count, you can try another one while time is left.</p>`);
+const ICON = { 'Shallows': '🐠', 'Reef': '🪸', 'Twilight Zone': '🐙', 'Midnight Zone': '🦑', 'The Abyss': '🦐' };
+PromptGame({
+  id: 'deepdive', mode: 'rare', name: 'Deep Dive', emoji: '🦐', color: '#2f7dd9', seconds: 25,
+  tagline: 'Obvious answers stay in the shallows. Dive for the rare ones.',
+  placeholder: 'Think deep…',
+  badge: (r) => ICON[r.tier] || '🐠',
+  scoreLabel: (t) => `You dove ${t * 10} meters deep`,
+});
+</script>
+</body>
+</html>
