@@ -34,11 +34,11 @@ node server.js
 
 Koyeb sets `PORT` automatically, and the server reads it.
 
-> The free instance has no persistent disk and sleeps when idle. The crowd answer counts live in `data/counts.json` and reset on redeploy or restart. The games still work because they fall back to the built-in popularity order.
+> The free instance has no persistent disk and sleeps when idle. The crowd answer counts live in `counts.json` and reset on redeploy or restart. The games still work because they fall back to the built-in popularity order.
 
 ## Customizing
 
-- **Prompts and answers:** `data/prompts.js`. List answers from most to least common and use `|` for alternate spellings.
+- **Prompts and answers:** `prompts.js`. List answers from most to least common and use `|` for alternate spellings.
 - **Wordle words:** `public/games/words.js`.
 - **Footballers:** `public/games/players.js`. Update it when transfers happen.
 - **GeoSpot locations:** the `SPOTS` list in `public/games/geospot.html`.

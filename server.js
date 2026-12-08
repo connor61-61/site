@@ -6,9 +6,9 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 8000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const DATA_DIR = path.join(__dirname, 'data');
-const COUNTS_FILE = path.join(DATA_DIR, 'counts.json');
-const PROMPTS = require('./data/prompts');
+const COUNTS_FILE = path.join(__dirname, 'counts.json');
+const PROMPTS = require('./prompts');
+if (!fs.existsSync(PUBLIC_DIR)) console.warn('WARNING: the "public" folder is missing. Make sure it was uploaded to your repo.');
 
 // ---------- answer matching ----------
 function normalize(s) {
