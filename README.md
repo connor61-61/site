@@ -36,10 +36,19 @@ Koyeb sets `PORT` automatically, and the server reads it.
 
 > The free instance has no persistent disk and sleeps when idle. The crowd answer counts live in `counts.json` and reset on redeploy or restart. The games still work because they fall back to the built-in popularity order.
 
+## Deploy on Netlify (free)
+
+1. In Netlify, choose **Add new site**, then **Import an existing project**, then **GitHub**, and pick this repo.
+2. Leave every build setting as it is. `netlify.toml` already sets the publish folder (`public`) and the function folder.
+3. Deploy. The games are static pages, and `/api/*` runs as a Netlify Function (`netlify/functions/api.js`).
+
+> On Netlify, crowd answer counts are kept in memory and reset often. Scoring still works from the built-in popularity order.
+
 ## Customizing
 
 - **Prompts and answers:** `prompts.js`. List answers from most to least common and use `|` for alternate spellings.
 - **Wordle words:** `public/games/words.js`.
 - **Footballers:** `public/games/players.js`. Update it when transfers happen.
 - **GeoSpot locations:** the `SPOTS` list in `public/games/geospot.html`.
+- **Game logic for the answer games:** `lib/game.js` (shared by `server.js` and the Netlify function).
 - **Add a game:** drop an HTML file in `public/games/` and add an entry to the `GAMES` list in `public/index.html`.
